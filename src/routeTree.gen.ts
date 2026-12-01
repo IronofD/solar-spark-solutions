@@ -29,6 +29,7 @@ import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as ApiAdminPhotosRouteImport } from './routes/api/admin/photos'
 import { Route as ApiPublicInquiriesRouteImport } from './routes/api/public/inquiries'
 import { Route as ApiPublicKeepaliveRouteImport } from './routes/api/public/keepalive'
 import { Route as ApiPublicPhotoSplatRouteImport } from './routes/api/public/photo/$'
@@ -135,6 +136,11 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAdminPhotosRoute = ApiAdminPhotosRouteImport.update({
+  id: '/api/admin/photos',
+  path: '/api/admin/photos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicInquiriesRoute = ApiPublicInquiriesRouteImport.update({
   id: '/api/public/inquiries',
   path: '/api/public/inquiries',
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/blog/': typeof BlogIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/admin/photos': typeof ApiAdminPhotosRoute
   '/api/public/inquiries': typeof ApiPublicInquiriesRoute
   '/api/public/keepalive': typeof ApiPublicKeepaliveRoute
   '/api/public/photo/$': typeof ApiPublicPhotoSplatRoute
@@ -195,6 +202,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/admin/photos': typeof ApiAdminPhotosRoute
   '/api/public/inquiries': typeof ApiPublicInquiriesRoute
   '/api/public/keepalive': typeof ApiPublicKeepaliveRoute
   '/api/public/photo/$': typeof ApiPublicPhotoSplatRoute
@@ -221,6 +229,7 @@ export interface FileRoutesById {
   '/blog/': typeof BlogIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/admin/photos': typeof ApiAdminPhotosRoute
   '/api/public/inquiries': typeof ApiPublicInquiriesRoute
   '/api/public/keepalive': typeof ApiPublicKeepaliveRoute
   '/api/public/photo/$': typeof ApiPublicPhotoSplatRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/admin/photos'
     | '/api/public/inquiries'
     | '/api/public/keepalive'
     | '/api/public/photo/$'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/admin/photos'
     | '/api/public/inquiries'
     | '/api/public/keepalive'
     | '/api/public/photo/$'
@@ -296,6 +307,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/admin/photos'
     | '/api/public/inquiries'
     | '/api/public/keepalive'
     | '/api/public/photo/$'
@@ -321,6 +333,7 @@ export interface RootRouteChildren {
   BlogIndexRoute: typeof BlogIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiAdminPhotosRoute: typeof ApiAdminPhotosRoute
   ApiPublicInquiriesRoute: typeof ApiPublicInquiriesRoute
   ApiPublicKeepaliveRoute: typeof ApiPublicKeepaliveRoute
   ApiPublicPhotoSplatRoute: typeof ApiPublicPhotoSplatRoute
@@ -468,6 +481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/photos': {
+      id: '/api/admin/photos'
+      path: '/api/admin/photos'
+      fullPath: '/api/admin/photos'
+      preLoaderRoute: typeof ApiAdminPhotosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/inquiries': {
       id: '/api/public/inquiries'
       path: '/api/public/inquiries'
@@ -524,6 +544,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogIndexRoute: BlogIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiAdminPhotosRoute: ApiAdminPhotosRoute,
   ApiPublicInquiriesRoute: ApiPublicInquiriesRoute,
   ApiPublicKeepaliveRoute: ApiPublicKeepaliveRoute,
   ApiPublicPhotoSplatRoute: ApiPublicPhotoSplatRoute,

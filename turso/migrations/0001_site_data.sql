@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS admin_roles (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS admin_roles_one_admin_idx ON admin_roles(role);
+
 CREATE TABLE IF NOT EXISTS photo_files (
   path TEXT PRIMARY KEY,
   content_type TEXT NOT NULL,

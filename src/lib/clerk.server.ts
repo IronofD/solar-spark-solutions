@@ -1,5 +1,6 @@
 import { auth, clerkClient } from "@clerk/tanstack-react-start/server";
 import { getTursoDb } from "./turso.server";
+import { canAssignFirstAdmin } from "./clerk-policy";
 
 export async function getClerkAdminState() {
   const session = await auth();
@@ -40,16 +41,21 @@ export async function bootstrapClerkAdmin() {
   if (!allowedEmail) return false;
 
   const user = await clerkClient().users.getUser(session.userId);
-  const hasVerifiedEmail = user.emailAddresses.some(
-    (address) =>
-      address.emailAddress.trim().toLowerCase() === allowedEmail &&
-      address.verification?.status === "verified",
-  );
-  if (!hasVerifiedEmail) return false;
-
   const db = getTursoDb();
   const existingAdmin = await db.get("SELECT clerk_user_id FROM admin_roles WHERE role = ? LIMIT 1", "admin");
-  if (existingAdmin && existingAdmin.clerk_user_id !== session.userId) return false;
+  const verifiedEmails = user.emailAddresses
+    .filter((address) => address.verification?.status === "verified")
+    .map((address) => address.emailAddress);
+  if (
+    !canAssignFirstAdmin({
+      allowedEmail,
+      verifiedEmails,
+      existingAdminUserId: typeof existingAdmin?.clerk_user_id === "string" ? existingAdmin.clerk_user_id : null,
+      requestingUserId: session.userId,
+    })
+  ) {
+    return false;
+  }
 
   await db.run(
     "INSERT OR IGNORE INTO admin_roles (clerk_user_id, role) VALUES (?, ?)",

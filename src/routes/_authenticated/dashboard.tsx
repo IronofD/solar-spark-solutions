@@ -1,9 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useClerk } from "@clerk/tanstack-react-start";
 import { useState } from "react";
 import { Plus, Trash2, Upload, LogOut, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { CASE_STUDY_COLUMNS, emptyCaseStudy, type CaseStudy } from "@/lib/case-studies";
+import { emptyCaseStudy, type CaseStudy } from "@/lib/case-studies";
+import { deleteCaseStudy, listAdminCaseStudies, saveCaseStudy } from "@/lib/case-studies.functions";
+import { getClerkAdminStatus } from "@/lib/clerk.functions";
+import { runLegacyMigration } from "@/lib/migration.functions";
 import { AdminInquiries } from "@/components/admin-inquiries";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -21,51 +25,39 @@ type Draft = Omit<CaseStudy, "id"> & { id?: string };
 function AdminProjectsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { signOut: clerkSignOut } = useClerk();
+  const getAdminStatus = useServerFn(getClerkAdminStatus);
+  const getCaseStudies = useServerFn(listAdminCaseStudies);
+  const saveCaseStudyFn = useServerFn(saveCaseStudy);
+  const deleteCaseStudyFn = useServerFn(deleteCaseStudy);
+  const migrateRecordsFn = useServerFn(runLegacyMigration);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const { data: isAdmin } = useQuery({
     queryKey: ["is-admin"],
-    queryFn: async () => {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return false;
-      const { data } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userData.user.id)
-        .eq("role", "admin")
-        .maybeSingle();
-      return Boolean(data);
-    },
+    queryFn: () => getAdminStatus(),
   });
 
   const { data: caseStudies = [], isLoading } = useQuery({
     queryKey: ["admin-case-studies"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("case_studies")
-        .select(CASE_STUDY_COLUMNS)
-        .order("sort_order", { ascending: true });
-      if (error) throw error;
-      return (data ?? []) as unknown as CaseStudy[];
-    },
+    queryFn: () => getCaseStudies(),
   });
 
   async function uploadPhoto(file: File, field: "after_image_url") {
     if (!draft) return;
     setStatus("Uploading photo…");
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-    const path = `${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from("project-photos").upload(path, file, {
-      contentType: file.type,
-      upsert: false,
-    });
-    if (error) {
-      setStatus(`Upload failed: ${error.message}`);
+    const formData = new FormData();
+    formData.set("file", file);
+    const response = await fetch("/api/admin/photos", { method: "POST", body: formData });
+    if (!response.ok) {
+      const result = await response.json().catch(() => null) as { error?: string } | null;
+      setStatus(`Upload failed: ${result?.error ?? "Please try again."}`);
       return;
     }
-    setDraft({ ...draft, [field]: `/api/public/photo/${path}` });
+    const result = await response.json() as { url: string };
+    setDraft({ ...draft, [field]: result.url });
     setStatus("Photo uploaded.");
   }
 
@@ -78,6 +70,7 @@ function AdminProjectsPage() {
     setSaving(true);
     setStatus(null);
     const payload = {
+      id: draft.id,
       title: draft.title.trim().slice(0, 120),
       location: draft.location.trim().slice(0, 120),
       customer_type: draft.customer_type,
@@ -93,9 +86,12 @@ function AdminProjectsPage() {
       published: draft.published,
     };
 
-    const { error } = draft.id
-      ? await supabase.from("case_studies").update(payload).eq("id", draft.id)
-      : await supabase.from("case_studies").insert(payload);
+    let error: Error | null = null;
+    try {
+      await saveCaseStudyFn({ data: payload });
+    } catch (caught) {
+      error = caught instanceof Error ? caught : new Error("Save failed.");
+    }
 
     setSaving(false);
     if (error) {
@@ -110,9 +106,10 @@ function AdminProjectsPage() {
 
   async function remove(id: string) {
     if (!confirm("Delete this case study?")) return;
-    const { error } = await supabase.from("case_studies").delete().eq("id", id);
-    if (error) {
-      setStatus(`Delete failed: ${error.message}`);
+    try {
+      await deleteCaseStudyFn({ data: { id } });
+    } catch (error) {
+      setStatus(`Delete failed: ${error instanceof Error ? error.message : "Please try again."}`);
       return;
     }
     queryClient.invalidateQueries({ queryKey: ["admin-case-studies"] });
@@ -122,11 +119,26 @@ function AdminProjectsPage() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", search: { next: undefined }, replace: true });
+    await clerkSignOut();
+    navigate({ to: "/admin", replace: true });
   }
 
-  if (isAdmin === false) {
+  async function migrateRecords() {
+    setStatus("Copying existing records into Turso…");
+    try {
+      const result = await migrateRecordsFn();
+      setStatus(`Turso now contains ${result.caseStudies} projects, ${result.inquiries} inquiries, and ${result.photoFiles} project photos.`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-case-studies"] }),
+        queryClient.invalidateQueries({ queryKey: ["case-studies"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-inquiries"] }),
+      ]);
+    } catch (error) {
+      setStatus(`Migration paused: ${error instanceof Error ? error.message : "Please try again."}`);
+    }
+  }
+
+  if (isAdmin?.isAdmin === false) {
     return (
       <section className="px-6 py-24 text-center">
         <h1 className="font-display text-2xl font-bold text-foreground">No admin access</h1>
@@ -145,6 +157,9 @@ function AdminProjectsPage() {
             <p className="mt-1 text-sm text-muted-foreground">Add real projects with installation photos and system stats.</p>
           </div>
           <div className="flex gap-2">
+            <button onClick={migrateRecords} className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold hover:bg-muted">
+              Move existing records
+            </button>
             <button
               onClick={() => { setDraft({ ...emptyCaseStudy(), sort_order: caseStudies.length + 1 }); setStatus(null); }}
               className="inline-flex items-center gap-2 rounded-xl bg-sun-dark px-5 py-2.5 font-semibold text-foreground transition-all hover:scale-105"
