@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireClerkAdmin } from "./clerk.server";
-import { CASE_STUDY_SELECT, caseStudyFromRow, type TursoCaseStudyRow } from "./turso.server";
+import { CASE_STUDY_SELECT, caseStudyFromRow, getTursoDb, type TursoCaseStudyRow } from "./turso.server";
 import type { CaseStudy } from "./case-studies";
-import { getTursoDb } from "./turso.server";
+import { readLegacyAdminCaseStudies, readLegacyPublicCaseStudies } from "./legacy-data.server";
 
 const writeSchema = z.object({
   id: z.string().optional(),
@@ -25,9 +25,11 @@ const writeSchema = z.object({
 export const listPublishedCaseStudies = createServerFn({ method: "GET" }).handler(
   async (): Promise<CaseStudy[]> => {
     const rows = (await getTursoDb().all(
-      `SELECT ${CASE_STUDY_SELECT} FROM case_studies WHERE published = 1 ORDER BY sort_order ASC, created_at ASC`,
+      `SELECT ${CASE_STUDY_SELECT} FROM case_studies ORDER BY sort_order ASC, created_at ASC`,
     )) as unknown as TursoCaseStudyRow[];
-    return rows.map(caseStudyFromRow);
+    const merged = new Map((await readLegacyPublicCaseStudies()).map((study) => [study.id, study]));
+    for (const row of rows) merged.set(row.id, caseStudyFromRow(row));
+    return [...merged.values()].filter((study) => study.published).sort((a, b) => a.sort_order - b.sort_order);
   },
 );
 
@@ -36,7 +38,9 @@ export const listAdminCaseStudies = createServerFn({ method: "GET" }).handler(as
   const rows = (await db.all(
     `SELECT ${CASE_STUDY_SELECT} FROM case_studies ORDER BY sort_order ASC, created_at ASC`,
   )) as unknown as TursoCaseStudyRow[];
-  return rows.map(caseStudyFromRow);
+  const merged = new Map((await readLegacyAdminCaseStudies()).map((study) => [study.id, study]));
+  for (const row of rows) merged.set(row.id, caseStudyFromRow(row));
+  return [...merged.values()].sort((a, b) => a.sort_order - b.sort_order);
 });
 
 export const saveCaseStudy = createServerFn({ method: "POST" })

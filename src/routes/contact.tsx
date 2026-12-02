@@ -47,7 +47,7 @@ function ContactPage() {
           message: String(fd.get("message") ?? ""),
         },
       });
-      if (res.internalStored) {
+      if (res.ok) {
         toast.success("Thanks! We've received your inquiry and will get back to you within 24 hours.");
         form.reset();
       } else {

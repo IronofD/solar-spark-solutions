@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/public/inquiries")({
         const result = await saveInquiry(parsed.data);
         destination.searchParams.set(
           "submitted",
-          result.internalStored ? "saved" : "error",
+          result.ok ? "saved" : "error",
         );
         return Response.redirect(destination, 303);
       },

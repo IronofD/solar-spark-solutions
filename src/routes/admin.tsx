@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { SignedIn, SignedOut, SignIn, SignOutButton, UserButton } from "@clerk/tanstack-react-start";
+import { SignIn, UserButton, useAuth, useClerk } from "@clerk/tanstack-react-start";
 
 export const Route = createFileRoute("/admin")({
   component: AdminLoginPage,
@@ -17,10 +17,16 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminLoginPage() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const { signOut } = useClerk();
+
   return (
     <section className="px-6 py-20 lg:py-28">
       <div className="mx-auto max-w-md rounded-3xl border border-border bg-card p-8">
-        <SignedOut>
+        {!isLoaded ? (
+          <p className="text-sm text-muted-foreground">Loading secure sign-in…</p>
+        ) : !isSignedIn ? (
+          <>
           <h1 className="font-display text-2xl font-bold text-foreground">Staff Access</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Sign in with the authorized Java Solar Solutions account to manage projects and inquiries.
@@ -28,9 +34,9 @@ function AdminLoginPage() {
           <div className="mt-6">
             <SignIn />
           </div>
-        </SignedOut>
-
-        <SignedIn>
+          </>
+        ) : (
+          <>
           <div className="flex items-center justify-between gap-4">
             <h1 className="font-display text-2xl font-bold text-foreground">Staff Access</h1>
             <UserButton />
@@ -42,13 +48,12 @@ function AdminLoginPage() {
             <Link to="/dashboard" className="rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground">
               Open dashboard
             </Link>
-            <SignOutButton>
-              <button type="button" className="rounded-xl border border-border px-5 py-3 text-sm font-semibold text-foreground hover:bg-muted">
-                Sign out
-              </button>
-            </SignOutButton>
+            <button type="button" onClick={() => void signOut({ redirectUrl: "/admin" })} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold text-foreground hover:bg-muted">
+              Sign out
+            </button>
           </div>
-        </SignedIn>
+          </>
+        )}
 
         <div className="mt-8 text-sm">
           <Link to="/" className="text-muted-foreground hover:text-accent">← Back to website</Link>

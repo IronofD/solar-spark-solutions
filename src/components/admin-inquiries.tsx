@@ -18,6 +18,7 @@ type Inquiry = {
   external_sync_attempts: number;
   external_synced_at: string | null;
   external_sync_error: string | null;
+  stored_in_turso: boolean;
 };
 
 const DATE_RANGES = [
@@ -103,7 +104,7 @@ export function AdminInquiries() {
         </div>
       </div>
 
-      {!isLoading && !error && <p className="mt-4 text-sm text-muted-foreground">{inquiries.length} inquiries stored in Turso. Previous external delivery details are shown for history only.</p>}
+      {!isLoading && !error && <p className="mt-4 text-sm text-muted-foreground">{inquiries.filter((inquiry) => inquiry.stored_in_turso).length} stored in Turso · {inquiries.filter((inquiry) => !inquiry.stored_in_turso).length} still in the existing database. Previous external delivery details are shown for history only.</p>}
       {error && <p className="mt-4 rounded-xl bg-muted px-4 py-3 text-sm text-destructive">Couldn’t load inquiries: {(error as Error).message}</p>}
 
       <div className="mt-6 space-y-4">
@@ -131,7 +132,7 @@ export function AdminInquiries() {
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4 text-sm">
               <CheckCircle2 className="size-4 shrink-0 text-accent" />
-              <span className="font-medium text-foreground">Stored in Turso</span>
+              <span className="font-medium text-foreground">{inquiry.stored_in_turso ? "Stored in Turso" : "Still in the existing database"}</span>
               {inquiry.external_sync_status === "failed" ? <AlertCircle className="ml-2 size-4 text-destructive" /> : inquiry.external_sync_status === "pending" ? <Clock3 className="ml-2 size-4 text-muted-foreground" /> : inquiry.external_sync_status === "unknown" ? <CircleHelp className="ml-2 size-4 text-muted-foreground" /> : null}
               <span className="text-xs text-muted-foreground">{legacySyncStatus(inquiry.external_sync_status ?? "unknown")}</span>
               {inquiry.external_sync_error && <span className="w-full break-words text-xs text-muted-foreground">Last external delivery error: {inquiry.external_sync_error}</span>}
