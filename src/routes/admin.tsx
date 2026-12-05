@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SignIn, UserButton, useAuth, useClerk } from "@clerk/tanstack-react-start";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getClerkAdminStatus } from "@/lib/clerk.functions";
 
 export const Route = createFileRoute("/admin")({
   component: AdminLoginPage,
@@ -19,6 +22,12 @@ export const Route = createFileRoute("/admin")({
 function AdminLoginPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
+  const getAdminStatus = useServerFn(getClerkAdminStatus);
+  const adminStatus = useQuery({
+    queryKey: ["clerk-admin-status"],
+    queryFn: () => getAdminStatus(),
+    enabled: isLoaded && Boolean(isSignedIn),
+  });
 
   return (
     <section className="px-6 py-20 lg:py-28">
@@ -32,7 +41,7 @@ function AdminLoginPage() {
             Sign in with the authorized Java Solar Solutions account to manage projects and inquiries.
           </p>
           <div className="mt-6">
-            <SignIn />
+            <SignIn routing="hash" fallbackRedirectUrl="/dashboard" signUpFallbackRedirectUrl="/dashboard" />
           </div>
           </>
         ) : (
@@ -42,12 +51,18 @@ function AdminLoginPage() {
             <UserButton />
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            Admin access is limited to the verified account authorized for this site.
+            {adminStatus.isLoading
+              ? "Checking account access…"
+              : adminStatus.data?.isAdmin
+                ? "Admin access confirmed."
+                : "This account is not the verified administrator for this site."}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link to="/dashboard" className="rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground">
-              Open dashboard
-            </Link>
+            {adminStatus.data?.isAdmin && (
+              <Link to="/dashboard" className="rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground">
+                Open dashboard
+              </Link>
+            )}
             <button type="button" onClick={() => void signOut({ redirectUrl: "/admin" })} className="rounded-xl border border-border px-5 py-3 text-sm font-semibold text-foreground hover:bg-muted">
               Sign out
             </button>

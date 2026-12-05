@@ -27,7 +27,7 @@ export async function migrateLegacyRecords() {
       const path = photoPath(imageUrl);
       if (!path) continue;
       const { data: image, error } = await supabaseAdmin.storage.from("project-photos").download(path);
-      if (error || !image) continue;
+      if (error || !image) throw new Error("An existing project photo could not be copied; no old files were removed.");
       if (image.size > 20 * 1024 * 1024) throw new Error("An existing project photo is too large to move safely.");
       const bytes = new Uint8Array(await image.arrayBuffer());
       const result = await db.run(
